@@ -86,7 +86,16 @@ class EdgeEncryptionKey:
 
         :param dict data:
         """
-        self.public_key = PublicKey(data['key'], encoder=Base64Encoder) if 'key' in data else None  # type:PublicKey
+        self.public_key = None  # type:PublicKey
+        if 'key' in data:
+            try:
+                # Venafi Cloud recently introduced keys with lengths other than 32 bytes (e.g. 97 bytes, ref VC-62432).
+                # PyNaCl strictly requires 32 bytes for Curve25519 keys. We only initialize if the length is correct.
+                self.public_key = PublicKey(data['key'], encoder=Base64Encoder)
+            except Exception:
+                # If the key format is not supported by PyNaCl (like the new 97-byte keys), we fall back to None.
+                # This prevents the crash and allows the SDK to proceed with unencrypted requests if allowed by policy.
+                pass
 
 
 def zip_to_pem(data, chain_option):
